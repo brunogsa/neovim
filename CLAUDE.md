@@ -8,6 +8,11 @@ Single-file Neovim configuration (`init.lua`) with a test suite. Part of a five-
 
 Cross-platform (macOS + Debian/Ubuntu); `install.sh` handles platform branches.
 
+## Git workflow
+
+- Sole maintainer: commit directly to the default branch (`master`/`main`) — no feature branch or PR needed.
+- This overrides the global "branch first" default, which exists for shared repos where others review changes.
+
 ## Editing Constraints
 
 - **Keep it a single file.** Maintain `init.lua` as one giant file -- user preference.
