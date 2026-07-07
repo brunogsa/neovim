@@ -2332,6 +2332,20 @@ require("lazy").setup({
       end,
     },
 
+    -- Inline image & rendered-mermaid viewer for Markdown buffers.
+    -- Only the image module is enabled -- snacks.nvim's other modules
+    -- (dashboard, notifier, indent, etc.) stay off since each is opt-in.
+    {
+      "folke/snacks.nvim",
+      ft = { "markdown", "ghmarkdown" },
+      opts = {
+        image = {
+          enabled = true,
+          doc = { inline = true, float = true, max_width = 80, max_height = 40 },
+        },
+      },
+    },
+
     -- ================================
     -- Text Alignment
     -- ================================
