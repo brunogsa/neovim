@@ -2311,23 +2311,23 @@ require("lazy").setup({
     -- Previewers
     -- ================================
 
-    -- Markdown preview
+    -- In-buffer Markdown rendering (headings, code blocks, checkboxes)
     {
-      "iamcco/markdown-preview.nvim",
-      build = "cd app && npm install",
-      ft = { "markdown", "mermaid", "ghmarkdown" },
+      "MeanderingProgrammer/render-markdown.nvim",
+      dependencies = { "nvim-tree/nvim-web-devicons" },
+      ft = { "markdown", "ghmarkdown" },
+      opts = {
+        render_modes = true,
+        code = { style = "full", border = "thin" },
+        heading = { position = "inline" },
+        checkbox = { enabled = true },
+      },
       init = function()
-        vim.g.mkdp_command_for_global = 1
-        vim.g.mkdp_refresh_slow = 1
-        vim.g.mkdp_preview_options = {
-          sync_scroll_type = "middle",
-        }
-
         vim.keymap.set(
           "n",
           "<leader>vm",
-          "<Plug>MarkdownPreviewToggle",
-          { silent = true, desc = ":MarkdownPreviewToggle" }
+          "<cmd>RenderMarkdown toggle<cr>",
+          { silent = true, desc = "Toggle in-buffer Markdown rendering" }
         )
       end,
     },
