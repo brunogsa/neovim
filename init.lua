@@ -1521,6 +1521,13 @@ require("lazy").setup({
           gs.reset_hunk({ vim.fn.line("."), vim.fn.line("v") })
         end, { desc = "Reset Git hunk (visual range)" })
         vim.keymap.set("n", "<leader>hR", gs.reset_buffer, { desc = "Reset Git buffer" })
+
+        -- Stage hunk / buffer
+        vim.keymap.set("n", "<leader>hs", gs.stage_hunk, { desc = "Stage Git hunk" })
+        vim.keymap.set("v", "<leader>hs", function()
+          gs.stage_hunk({ vim.fn.line("."), vim.fn.line("v") })
+        end, { desc = "Stage Git hunk (visual range)" })
+        vim.keymap.set("n", "<leader>hS", gs.stage_buffer, { desc = "Stage Git buffer" })
       end,
     },
 
