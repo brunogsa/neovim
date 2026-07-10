@@ -78,6 +78,7 @@ _perf_parse_budgets() {
     (( n++ ))
     line="${line%$'\r'}"                        # tolerate CRLF
     trimmed="${line##[[:space:]]#}"             # strip leading whitespace
+    trimmed="${trimmed%%[[:space:]]#}"          # strip trailing whitespace (hand-edited budget files)
     [[ -z "$trimmed" ]] && continue             # blank line
     [[ "$trimmed" == '#'* ]] && continue        # comment line
     if [[ "$trimmed" != [A-Z_]##=[0-9]## ]]; then
@@ -294,7 +295,10 @@ run_rebaseline() {
   exit 0
 }
 
-# ---- main ------------------------------------------------------------------
+# ---- main (verbatim across oh-my-zsh / tmux / neovim -- edit all three) -----
+# Byte-identical in all three harnesses but OUTSIDE the shared-helpers markers,
+# so the "edit all three together" contract extends here too -- a change to main
+# must land in the other two copies or they silently drift.
 
 main() {
   local mode=check
