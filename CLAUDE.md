@@ -41,6 +41,35 @@ cd tests && ./agentic-nvim-autoformat-test.sh
 
 Tests all supported formats (Markdown, XML, Mermaid variants). Run after any indent-related change.
 
+## Performance Guard
+
+After any change to `init.lua` (new plugin, changed lazy-load trigger, added autocmd), run the harness for a deterministic verdict (no eyeballing):
+
+```bash
+./perf-check.sh              # measure NVIM_TIME_TO_INTERACTIVE_MS vs the committed budget
+./perf-check.sh --rebaseline # after an approved change: rewrite budget = min x2, then you commit it
+```
+
+Exit codes: `0` pass, `1` breach (regression past budget), `2` inconclusive (machine busy — re-run), `3` cannot-measure (broken config, or a hung/erroring startup).
+
+The metric is **nvim's own `--startuptime` value** — init.lua + all lazy.nvim plugins reaching interactivity.
+A breach means a new/heavier plugin, an eager load that should be lazy, or a costly startup autocmd.
+Attribute it via the saved startuptime log or `:Lazy profile` inside nvim.
+
+Measured on a **private tmux bench pane** (its own `-L` socket, a `-f /dev/null` PTY host) — your live nvim, tmux sessions, and shell are never touched.
+The pane runs via `sh -c`, so neither `.tmux.conf` nor `.zshrc` contaminates the timing.
+
+**Never run `nvim --startuptime` in Claude Code's own tmux pane** — nvim blocks on the terminal handshake there and the command hangs.
+The harness sidesteps this by measuring only in a detached bench split; keep any manual timing on the same isolated `-L` socket pattern.
+
+The guard deliberately covers **config/plugin load cost only** — it excludes terminal redraw / client-attach cost (environment-specific, not something init.lua can change).
+A latency budget only isolates a component if the measurement isolates it.
+
+Committed budget lives in `perf-budgets.env` at ~2x the measured baseline, so exit `0` guards only against regression past that generous margin, not smaller sub-2x creep.
+Move it only via `--rebaseline` + a human commit.
+
+Exit `3` right after an edit almost always means the edit broke startup (a blocking prompt or a Lua error) — investigate the change, not the machine.
+
 ## AI integration: `claudecode.nvim`
 
 [coder/claudecode.nvim](https://github.com/coder/claudecode.nvim) gives VS Code-parity editable diffs: edit Claude's proposed change in the diff, then `:w` accepts (your edited version is what gets applied) or `:q` rejects.
