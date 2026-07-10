@@ -177,7 +177,11 @@ DONE_PATH="$W/nvim.done"             # completion sentinel written after nvim ex
 # (blocking prompt / wedged plugin) writes no sentinel and is bounded by DEADLINE_S.
 _nvim_tti_once() {
   rm -f "$LOG_PATH" "$DONE_PATH"
-  tmux -L "$SOCK" split-window -d "nvim --startuptime $LOG_PATH +qa! >/dev/null 2>&1; echo done > $DONE_PATH" 2>/dev/null || return 1
+  # Paths are quoted inside the sh -c payload so a TMPDIR containing a space
+  # doesn't split the --startuptime arg or the redirect target.
+  # Return 2 (not 1) on a split-window launch failure so measure() can tell a
+  # failed pane launch apart from a real nvim startup timeout.
+  tmux -L "$SOCK" split-window -d "nvim --startuptime \"$LOG_PATH\" +qa! >/dev/null 2>&1; echo done > \"$DONE_PATH\"" 2>/dev/null || return 2
   local deadline=$(( EPOCHREALTIME + DEADLINE_S ))
   while (( EPOCHREALTIME < deadline )); do
     [[ -s "$DONE_PATH" ]] && break              # nvim fully exited -> log complete & flushed
@@ -198,8 +202,11 @@ measure() {
   tmux -f /dev/null -L "$SOCK" new-session -d -x 200 -y 50 2>/dev/null || { MEASURE_ERR="server-start-failed"; return 1; }
   local i ms
   for (( i = 1; i <= WARMUP + TIMED; i++ )); do
-    if ! ms=$(_nvim_tti_once); then
-      [[ -s "$DONE_PATH" ]] && MEASURE_ERR="no-started-line" || MEASURE_ERR="startuptime-timeout"
+    ms=$(_nvim_tti_once); local rc=$?
+    if (( rc != 0 )); then
+      if (( rc == 2 )); then MEASURE_ERR="launch-failed"          # pane never launched nvim
+      elif [[ -s "$DONE_PATH" ]]; then MEASURE_ERR="no-started-line"  # exited, bad log
+      else MEASURE_ERR="startuptime-timeout"; fi                  # never exited (hang)
       cp "$LOG_PATH" "$FAIL_LOG" 2>/dev/null
       tmux -L "$SOCK" kill-server 2>/dev/null; return 1
     fi
@@ -216,6 +223,8 @@ emit_measure_fail(){
   case "$MEASURE_ERR" in
     server-start-failed)
       print -- "  cannot-measure: the tmux bench server (PTY host) failed to start -- unusual; re-run." ;;
+    launch-failed)
+      print -- "  cannot-measure: the tmux bench pane (split-window) failed to launch nvim -- unusual; re-run." ;;
     no-started-line)
       print -- "  cannot-measure: nvim exited without writing a '--- NVIM STARTED ---' line."
       print -- "  the startuptime log was saved to $FAIL_LOG. if this followed an $CONFIG_NAME edit,"
