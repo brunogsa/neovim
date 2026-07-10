@@ -41,7 +41,7 @@ MAX_BUDGET_MS=600000   # a >10min budget is a typo; also caps the integer math
 typeset -gA BUDGET     # metric -> committed budget (ms), filled by _perf_parse_budgets
 
 # Sleep MS milliseconds without spawning a process (poll cadence, not timed).
-_perf_sleep_ms() { zselect -t $(( ${1:-50} / 10 )) 2>/dev/null || command sleep 0.$(printf '%03d' ${1:-50}); }
+_perf_sleep_ms() { zselect -t $(( ${1:-50} / 10 )) 2>/dev/null; (( $? <= 1 )) || command sleep 0.$(printf '%03d' ${1:-50}); }
 
 # Round a float ms value to the nearest integer.
 _perf_round() { printf '%.0f' "$1"; }
@@ -118,6 +118,7 @@ _perf_sweep_dead_bench_sockets() {
     [[ "$pid" == <-> ]] || continue
     kill -0 "$pid" 2>/dev/null && continue     # owner still alive; leave it
     tmux -L "${sock:t}" kill-server 2>/dev/null
+    rm -f "$sock"                              # kill-server leaves the empty socket file; drop it too
   done
 }
 
@@ -275,7 +276,7 @@ run_rebaseline() {
     print -- "# Move only via --rebaseline + a human commit. See CLAUDE.md Performance Guard."
     print -- "$BUDGETED_METRIC=$new"
   } > "$BUDGET_FILE"
-  if [[ -n "$old" ]]; then
+  if [[ -n "$old" && "$old" != 0 ]]; then                   # skip the percent delta when old is absent or a 0 placeholder (div-by-zero)
     print -- "  $BUDGETED_METRIC: ${old}ms -> ${new}ms ($(( (new - old) * 100 / old ))% ) from min ${min_ms}ms."
   else
     print -- "  $BUDGETED_METRIC: (new) -> ${new}ms from min ${min_ms}ms."
