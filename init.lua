@@ -2348,7 +2348,36 @@ require("lazy").setup({
       opts = {
         image = {
           enabled = true,
-          doc = { inline = true, float = true, max_width = 80, max_height = 40 },
+          -- Aspect ratio is always preserved by snacks (util.fit scales one axis
+          -- to the other); max_width/max_height are just the bounding box in cells.
+          -- auto_resize re-fits on WinResized so the image follows pane resizes.
+          -- (A wide diagram fills the width; a tall one is height-bound and stays
+          -- narrower -- a consequence of preserving proportion, not a setting.)
+          doc = {
+            inline = true,
+            float = true,
+            max_height = 9999,
+            auto_resize = true,
+            -- snacks has no percentage width and its box = full window width
+            -- (gutter included), so a 100%-wide image spills past the number
+            -- column and gets clipped. on_update_pre runs just before state()
+            -- reads max_width, so recompute 90% of the live window width here;
+            -- auto_resize re-fires it on every resize, keeping the margin exact.
+            on_update_pre = function(p)
+              local win = vim.fn.bufwinid(p.buf)
+              local w = win ~= -1 and vim.api.nvim_win_get_width(win) or vim.o.columns
+              p.opts.max_width = math.max(1, math.floor(w * 0.90))
+            end,
+          },
+          convert = {
+            -- snacks never upscales past the source PNG's native resolution, so a
+            -- bigger box alone stays small; render mermaid at 3x to fill it.
+            -- Default theme draws dark ink for a light canvas, so give it a white
+            -- background (not transparent) or it has no contrast on a dark editor.
+            mermaid = function()
+              return { "-i", "{src}", "-o", "{file}", "-b", "white", "-t", "default", "-s", "3" }
+            end,
+          },
         },
       },
     },
