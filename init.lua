@@ -72,14 +72,23 @@ vim.diagnostic.config({
   virtual_text = { current_line = true },
   update_in_insert = false,
 })
+-- vim.diagnostic.config() (no namespace) re-shows EVERY cached buffer. In
+-- Neovim 0.12.2 a stale buffer left in the diagnostic cache (seen on TS files
+-- via none-ls/eslint_d) makes that global re-show crash in once_buf_loaded
+-- ("Invalid buffer id"). pcall swallows only that upstream re-render error --
+-- the config value is still applied before the loop runs. The scoped
+-- show(nil, 0) then re-renders just the current buffer, so its virtual text is
+-- restored regardless of where the aborted loop stopped.
 vim.api.nvim_create_autocmd("InsertEnter", {
   callback = function()
-    vim.diagnostic.config({ virtual_text = false })
+    pcall(vim.diagnostic.config, { virtual_text = false })
+    pcall(vim.diagnostic.show, nil, 0)
   end,
 })
 vim.api.nvim_create_autocmd("InsertLeave", {
   callback = function()
-    vim.diagnostic.config({ virtual_text = { current_line = true } })
+    pcall(vim.diagnostic.config, { virtual_text = { current_line = true } })
+    pcall(vim.diagnostic.show, nil, 0)
   end,
 })
 
