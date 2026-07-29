@@ -1616,6 +1616,41 @@ require("lazy").setup({
           return nil
         end
 
+        -- Remote-tracking ref for a local branch name, e.g. "origin/main".
+        -- nil when there's no such ref (no remote, or never fetched).
+        local function get_origin_ref(branch)
+          vim.fn.system("git rev-parse --verify origin/" .. branch .. " 2>/dev/null")
+          if vim.v.shell_error == 0 then
+            return "origin/" .. branch
+          end
+          return nil
+        end
+
+        -- Upstream tracking ref for HEAD (e.g. "origin/feature-x") -- what
+        -- you last pushed. nil when the current branch has no upstream
+        -- configured yet (brand-new, never-pushed branch).
+        local function get_upstream_ref()
+          local upstream = vim.fn.systemlist(
+            "git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null"
+          )
+          if vim.v.shell_error == 0 and #upstream > 0 and upstream[1] ~= "" then
+            return upstream[1]
+          end
+          return nil
+        end
+
+        -- Where the current branch started: merge-base with the default
+        -- branch (prefers origin/<default> over the local branch, in case
+        -- the local one is stale).
+        local function get_branch_start_commit(default_branch)
+          local ref = get_origin_ref(default_branch) or default_branch
+          local merge_base = vim.fn.systemlist("git merge-base HEAD " .. ref .. " 2>/dev/null")
+          if vim.v.shell_error == 0 and #merge_base > 0 and merge_base[1] ~= "" then
+            return merge_base[1]
+          end
+          return nil
+        end
+
         local function diffview_toggle(open_fn)
           if require("diffview.lib").get_current_view() then
             close_diffview_and_restore_cursor()
@@ -1624,31 +1659,53 @@ require("lazy").setup({
           end
         end
 
-        -- <leader>td: full-repo diff of all uncommitted changes
-        -- (working tree vs HEAD: untracked + unstaged + staged), file panel open.
+        -- <leader>td: uncommitted changes -- untracked + unstaged + staged,
+        -- file panel open. Bare DiffviewOpen (no rev) is the only mode that
+        -- shows untracked files and splits "Changes" (unstaged) from
+        -- "Staged changes" into separate panel sections.
         vim.keymap.set({ "n", "v" }, "<leader>td", function()
           diffview_toggle(function()
             vim.cmd("DiffviewOpen")
           end)
-        end, { desc = "Toggle git diff (uncommitted, full repo)" })
+        end, { desc = "Toggle git diff (uncommitted changes)" })
 
         -- Toggle the file panel inside Diffview
         vim.keymap.set("n", "<leader>tm", "<Cmd>DiffviewToggleFiles<CR>", {
           desc = "Toggle git diff menu",
         })
 
-        -- <leader>tD: full-repo diff of working tree vs base branch
-        -- (untracked + unstaged + staged + committed-on-branch), single combined diff.
+        -- <leader>tD: diff since your last push -- everything not yet
+        -- reviewed and pushed via `git push`. Falls back to the branch's
+        -- starting commit (merge-base with the default branch) when
+        -- there's no upstream yet (brand-new, never-pushed branch),
+        -- so a first review round still has a target.
+        -- Rev-comparisons are a diffview.nvim limitation: untracked files
+        -- never show and staged/unstaged collapse into one "Changes" list
+        -- (unlike the bare DiffviewOpen above).
+        --
+        -- To review from main/master,
+        -- run `:DiffviewOpen origin/<default>` manually.
         vim.keymap.set("n", "<leader>tD", function()
           diffview_toggle(function()
-            local base = get_base_branch()
-            if not base then
-              vim.notify("Could not detect base branch (main/master)", vim.log.levels.WARN)
-              return
+            local target = get_upstream_ref()
+            if not target then
+              local base = get_base_branch()
+              if not base then
+                vim.notify(
+                  "Could not detect upstream or base branch (main/master)",
+                  vim.log.levels.WARN
+                )
+                return
+              end
+              target = get_branch_start_commit(base)
+              if not target then
+                vim.notify("Could not detect branch starting commit", vim.log.levels.WARN)
+                return
+              end
             end
-            vim.cmd("DiffviewOpen " .. base)
+            vim.cmd("DiffviewOpen " .. target)
           end)
-        end, { desc = "Toggle git diff (working tree vs base branch)" })
+        end, { desc = "Toggle git diff (since last pushed commit, or branch beginning)" })
 
         -- <leader>th: chronological commit history of current branch since base.
         -- Two-dot range = commits reachable from HEAD but not base (your branch's commits).
