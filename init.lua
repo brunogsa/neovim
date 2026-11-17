@@ -1589,15 +1589,30 @@ require("lazy").setup({
           end
         end
 
-        -- Detect base branch: origin's default → local main → local master.
-        -- Why: PR-style "vs base" workflows need a stable target even when
-        -- origin/HEAD is missing (fresh init, partial clone).
+        -- Detect base ref: origin's default branch as its
+        -- remote-tracking ref (origin/main), then local main,
+        -- then local master.
+        --
+        -- Why origin/main: local main often lags it, so a
+        -- main..HEAD range also carries upstream commits the
+        -- branch never made.
+        --
+        -- Why the fallbacks: "vs base" workflows need a target
+        -- even when origin/HEAD is missing (fresh init, partial
+        -- clone) or dangling (its remote branch pruned).
         local function get_base_branch()
           local origin_head = vim.fn.systemlist(
             "git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null"
           )
           if vim.v.shell_error == 0 and #origin_head > 0 and origin_head[1] ~= "" then
-            return (origin_head[1]:gsub("^origin/", ""))
+            vim.fn.system(
+              "git rev-parse --verify --quiet "
+                .. vim.fn.shellescape(origin_head[1] .. "^{commit}")
+                .. " 2>/dev/null"
+            )
+            if vim.v.shell_error == 0 then
+              return origin_head[1]
+            end
           end
           for _, branch in ipairs({ "main", "master" }) do
             vim.fn.system("git rev-parse --verify " .. branch .. " 2>/dev/null")
@@ -1639,9 +1654,12 @@ require("lazy").setup({
           return nil
         end
 
-        -- Where the current branch started: merge-base with the default
-        -- branch (prefers origin/<default> over the local branch, in case
-        -- the local one is stale).
+        -- Where the current branch started: merge-base with
+        -- the default branch (prefers origin/<default> over
+        -- the local branch, in case the local one is stale).
+        --
+        -- A base already remote (origin/main) finds no
+        -- origin/origin/main and is used as is.
         local function get_branch_start_commit(default_branch)
           local ref = get_origin_ref(default_branch) or default_branch
           local merge_base = vim.fn.systemlist("git merge-base HEAD " .. ref .. " 2>/dev/null")
