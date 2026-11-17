@@ -12,6 +12,8 @@ Cross-platform (macOS + Debian/Ubuntu); `install.sh` handles platform branches.
 
 - Sole maintainer: commit directly to the default branch (`master`/`main`) — no feature branch or PR needed.
 - This overrides the global "branch first" default, which exists for shared repos where others review changes.
+- Commit on the default branch even when another branch (e.g. `test`) is checked out: switch to it first, and fast-forward it if it is behind the checked-out branch.
+  - A fix committed to a side branch stays off the default branch until someone remembers to merge it.
 
 ## Editing Constraints
 
