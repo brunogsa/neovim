@@ -2412,6 +2412,10 @@ require("lazy").setup({
         code = { style = "full", border = "thin" },
         heading = { position = "inline" },
         checkbox = { enabled = true },
+
+        -- Line between body rows, so wrapped
+        -- multi-line cells don't blur together.
+        pipe_table = { grid = true },
       },
       init = function()
         vim.keymap.set(
