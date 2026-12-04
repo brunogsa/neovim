@@ -71,31 +71,3 @@ Committed budget lives in `perf-budgets.env` at ~2x the measured baseline, so ex
 Move it only via `--rebaseline` + a human commit.
 
 Exit `3` right after an edit almost always means the edit broke startup (a blocking prompt or a Lua error) — investigate the change, not the machine.
-
-## AI integration: `claudecode.nvim`
-
-[coder/claudecode.nvim](https://github.com/coder/claudecode.nvim) gives VS Code-parity editable diffs: edit Claude's proposed change in the diff, then `:w` accepts (your edited version is what gets applied) or `:q` rejects.
-
-Configured with `terminal = { provider = "none" }` because claude runs in a separate tmux pane, never inside neovim; this also avoids the otherwise-required `snacks.nvim` dependency.
-
-**Multi-instance:** safe across parallel tmux tabs.
-
-- Each neovim's lock file is tagged with its workspace folders, so per-project / per-worktree pairs disambiguate in the `/ide` picker.
-- Pair a pane's claude to its neovim with `/ide` (or `claude --ide`).
-
-**Why an IDE-socket plugin over a hook-based one:** a fail-closed `PreToolUse` hook can wedge the whole session.
-
-- It blocks the very edits that would remove it, and hook changes reload only on Claude restart.
-- claudecode.nvim installs no hook, so it cannot lock the session out.
-
-**Diff-window soft wrap:** the plugin builds its diff with `:diffthis`, which force-resets `wrap` to off, so long lines run off-screen during review.
-
-- An autocmd on the plugin's `ClaudeCodeDiffOpened` event re-enables `wrap` on both panes; the global `FilterWritePre` wrap-on-diff handler covers only external vimdiff, never `:diffthis`.
-- The same event also drives the cursor-jump-to-first-change behavior; both are load-bearing customizations riding the plugin's `User` events.
-
-**Full-screen 2-pane diff override:** when Claude edits a file not currently on screen, the plugin opens its original in a 3rd split, leaving the previous file beside the diff.
-
-- A wrapper around the plugin's private `_create_diff_view_from_window` pre-loads the original into the target window, so the plugin's own reuse path fires and the diff fills the screen with just 2 panes.
-- It mirrors the plugin's raw `buffer-name == old_file_path` equality check.
-- On a plugin rewrite the override silently stops applying and the stock 3-pane layout returns -- it can never break the diff.
-- This is intentional, not dead code: do not remove it as a stray monkey-patch.
