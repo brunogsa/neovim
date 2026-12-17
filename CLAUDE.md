@@ -1,90 +1,81 @@
 # CLAUDE.md
 
-This repo is a single-file Neovim configuration (`init.lua`) with a test suite. It is part of a five-repo tooling stack (`unix-utils`, `oh-my-zsh`, `tmux`, `neovim`, `ghostty`).
+This file provides context for Claude Code working with this Neovim configuration.
 
-It supports macOS and Debian/Ubuntu, and `install.sh` handles the platform branches.
+## What This Repo Is
 
-## Committing
+Single-file Neovim configuration (`init.lua`) with a test suite. Part of a five-repo tooling stack (`unix-utils`, `oh-my-zsh`, `tmux`, `neovim`, `ghostty`).
 
-- [Instruction] Commit directly to the default branch (`master`/`main`), with no feature branch or PR, overriding the global "branch first" default.
-  - [Why] This is a sole-maintainer repo, so a branch and PR add a review step no one else performs.
+Cross-platform (macOS + Debian/Ubuntu); `install.sh` handles platform branches.
 
-- [Instruction] When another branch (e.g. `test`) is checked out, switch to the default branch before committing, fast-forwarding it first if it is behind the checked-out branch.
-  - [Why] A fix committed to a side branch stays off the default branch until someone remembers to merge it.
+## Git workflow
 
-## Editing init.lua
+- Sole maintainer: commit directly to the default branch (`master`/`main`) - no feature branch or PR needed.
+- This overrides the global "branch first" default, which exists for shared repos where others review changes.
+- Commit on the default branch even when another branch (e.g. `test`) is checked out: switch to it first, and fast-forward it if it is behind the checked-out branch.
+  - A fix committed to a side branch stays off the default branch until someone remembers to merge it.
 
-- [Instruction] Keep the whole configuration in the single `init.lua` file.
-  - [Why] The user prefers one file; splitting it into modules undoes a deliberate layout choice.
+## Editing Constraints
 
-- [Instruction] Add each new plugin as a spec inside `require("lazy").setup({ ... })`.
-  - [Why] lazy.nvim is the plugin manager, so a plugin loaded any other way escapes its lazy-loading and `:Lazy profile`.
+- **Keep it a single file.** Maintain `init.lua` as one giant file -- user preference.
+- **Plugin manager is lazy.nvim.** Add new plugins as specs inside `require("lazy").setup({ ... })`.
+- **Tree-sitter parsers via `romus204/tree-sitter-manager.nvim`** (replaces archived `nvim-treesitter/nvim-treesitter`).
+  - Requires the `tree-sitter` CLI in PATH.
+  - Parser list lives in the plugin's `ensure_installed` option.
+  - Run `:TSManager` to install/update parsers interactively.
+  - TS-based indent is not supported; built-in filetype indent is used instead.
 
-- [Instruction] Prefer a modern Lua plugin, using a vimscript-only plugin only when no Lua alternative exists.
-  - [Why] Lua plugins configure in the same `init.lua` idiom and load faster, which the startup budget measures.
+- **Prefer modern lua plugins.** Avoid vimscript-only plugins unless no lua alternative exists.
+- **Prefer native/plugin solutions.** Only use custom implementations when plugins don't work well (like `MermaidIndent`).
 
-- [Instruction] Prefer a native feature or plugin, writing a custom implementation only when the plugins don't work well, as with `MermaidIndent`.
-  - [Why] Custom code is maintenance the user owns alone, while a plugin's fixes arrive for free.
+## Load-Bearing Custom Code
 
-## Tree-sitter
+- **`MermaidIndent()` in `init.lua`** -- custom stack-based indenter for `.mmd` files.
+  - Handles sequence diagrams, flowcharts, and state diagrams with proper nested-block tracking.
+  - Kept despite `mermaid.vim` existing because that plugin doesn't handle nesting correctly.
+  - If a better plugin emerges, re-evaluate.
 
-Parsers come from `romus204/tree-sitter-manager.nvim`, which replaces the archived `nvim-treesitter/nvim-treesitter`. It needs the `tree-sitter` CLI in PATH, and `:TSManager` installs or updates parsers interactively.
+- **Auto-reload via native `autoread` + `checktime`** -- works for all file types, not just `init.lua`. Keeps buffers in sync with files Claude Code edits externally.
 
-TS-based indent is not supported, so the built-in filetype indent is used instead.
-
-- [Instruction] Add or remove a parser in the plugin's `ensure_installed` option.
-  - [Why] `auto_install` is off, so a parser listed nowhere else never installs on a fresh machine.
-
-- [Instruction] Never add a tree-sitter indent setting.
-  - [Why] The manager does not support TS-based indent, so such a setting silently does nothing and indent stays the filetype default.
-
-## Load-bearing custom code
-
-Auto-reload uses native `autoread` plus `checktime`, so it works for every file type, not just `init.lua`, and keeps buffers in sync with files Claude Code edits externally.
-
-`MermaidIndent()` in `init.lua` is a custom stack-based indenter for `.mmd` files. It handles sequence diagrams, flowcharts, and state diagrams with nested-block tracking.
-
-- [Instruction] Keep `MermaidIndent()` rather than switching to `mermaid.vim`.
-  - [Why] `mermaid.vim` does not handle nested blocks correctly, so switching breaks indentation inside `alt`, `loop` and subgraph blocks.
-
-- [Instruction] Re-evaluate `MermaidIndent()` when a better mermaid indent plugin emerges.
-  - [Why] The custom code exists only because no plugin nests correctly, so a working plugin removes code the user maintains alone.
-
-## Testing and performance
+## Testing
 
 ```bash
 cd tests && ./agentic-nvim-autoformat-test.sh
 ```
 
-The test script covers every supported format (Markdown, XML, Mermaid variants).
+Tests all supported formats (Markdown, XML, Mermaid variants). Run after any indent-related change.
+
+## Performance Guard
+
+After any change to `init.lua` (new plugin, changed lazy-load trigger, added autocmd), run the harness for a deterministic verdict (no eyeballing):
 
 ```bash
 ./perf-check.sh              # measure NVIM_TIME_TO_INTERACTIVE_MS vs the committed budget
 ./perf-check.sh --rebaseline # after an approved change: rewrite budget = min x2, then you commit it
 ```
 
-`perf-check.sh` exits `0` on pass, `1` on a breach (regression past budget), `2` when inconclusive (machine busy, re-run), and `3` when it cannot measure (broken config, or a hung or erroring startup).
+Exit codes: `0` pass, `1` breach (regression past budget), `2` inconclusive (machine busy - re-run), `3` cannot-measure (broken config, or a hung/erroring startup).
 
-The metric is nvim's own `--startuptime` value: `init.lua` plus all lazy.nvim plugins reaching interactivity. It covers config and plugin load cost only, excluding terminal redraw and client-attach cost, which are environment-specific and outside what `init.lua` can change.
+The metric is **nvim's own `--startuptime` value** - init.lua + all lazy.nvim plugins reaching interactivity.
 
-It measures on a private tmux bench pane with its own `-L` socket and a `-f /dev/null` PTY host, run via `sh -c`, so your live nvim, tmux sessions and shell are untouched and neither `.tmux.conf` nor `.zshrc` contaminates the timing.
+A breach means a new/heavier plugin, an eager load that should be lazy, or a costly startup autocmd.
 
-The committed budget lives in `perf-budgets.env` at about 2x the measured baseline, so exit `0` guards only against regression past that margin, not smaller sub-2x creep.
+Attribute it via the saved startuptime log or `:Lazy profile` inside nvim.
 
-- [Instruction] Run `tests/agentic-nvim-autoformat-test.sh` after any indent-related change.
-  - [Why] Indent logic like `MermaidIndent()` breaks on nested blocks no single manual check exercises.
+Measured on a **private tmux bench pane** (its own `-L` socket, a `-f /dev/null` PTY host) - your live nvim, tmux sessions, and shell are never touched.
 
-- [Instruction] Run `./perf-check.sh` after any change to `init.lua`, such as a new plugin, a changed lazy-load trigger or an added autocmd, and act on its exit code rather than eyeballing timings.
-  - [Why] Startup regressions creep in unnoticed, and only the harness gives a deterministic verdict.
+The pane runs via `sh -c`, so neither `.tmux.conf` nor `.zshrc` contaminates the timing.
 
-- [Instruction] On a breach, attribute the cost through the saved startuptime log or `:Lazy profile` inside nvim.
-  - [Why] A breach means a new or heavier plugin, an eager load that should be lazy, or a costly startup autocmd, and the profile names which.
+**Never run `nvim --startuptime` in Claude Code's own tmux pane** - nvim blocks on the terminal handshake there and the command hangs.
 
-- [Instruction] On exit `3` right after an edit, investigate the edit (a blocking prompt or a Lua error) before suspecting the machine.
-  - [Why] Exit 3 almost always means the edit broke startup, so retrying on the machine's account wastes runs.
+The harness sidesteps this by measuring only in a detached bench split; keep any manual timing on the same isolated `-L` socket pattern.
 
-- [Instruction] Move the budget only via `./perf-check.sh --rebaseline` followed by a human commit.
-  - [Why] A hand-raised budget hides the regression the guard exists to catch.
+The guard deliberately covers **config/plugin load cost only** - it excludes terminal redraw / client-attach cost (environment-specific, not something init.lua can change).
 
-- [Instruction] Never run `nvim --startuptime` in Claude Code's own tmux pane; keep any manual timing on the same isolated `-L` socket pattern the harness uses.
-  - [Why] nvim blocks on the terminal handshake there, so the command hangs the session.
+A latency budget only isolates a component if the measurement isolates it.
+
+Committed budget lives in `perf-budgets.env` at ~2x the measured baseline, so exit `0` guards only against regression past that generous margin, not smaller sub-2x creep.
+
+Move it only via `--rebaseline` + a human commit.
+
+Exit `3` right after an edit almost always means the edit broke startup (a blocking prompt or a Lua error) - investigate the change, not the machine.
