@@ -4,7 +4,7 @@ This file provides context for Claude Code working with this Neovim configuratio
 
 ## What This Repo Is
 
-Single-file Neovim configuration (`init.lua`) with a test suite. Part of a five-repo tooling stack (`unix-utils`, `oh-my-zsh`, `tmux`, `neovim`, `ghostty`).
+Single-file Neovim configuration (`init.lua`) with a test suite. Part of a six-repo tooling stack (`unix-utils`, `oh-my-zsh`, `tmux`, `neovim`, `ghostty`, `ai-harness`).
 
 Cross-platform (macOS + Debian/Ubuntu); `install.sh` handles platform branches.
 

@@ -30,4 +30,4 @@ cd tests && ./agentic-nvim-autoformat-test.sh
 
 ## Part of
 
-Five-repo tooling stack: [unix-utils](https://github.com/brunogsa/unix-utils) | [oh-my-zsh](https://github.com/brunogsa/oh-my-zsh) | [tmux](https://github.com/brunogsa/tmux) | **neovim** | [ghostty](https://github.com/brunogsa/ghostty)
+Six-repo tooling stack: [unix-utils](https://github.com/brunogsa/unix-utils) | [oh-my-zsh](https://github.com/brunogsa/oh-my-zsh) | [tmux](https://github.com/brunogsa/tmux) | **neovim** | [ghostty](https://github.com/brunogsa/ghostty) | [ai-harness](https://github.com/brunogsa/ai-harness)
